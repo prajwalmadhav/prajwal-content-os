@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prajwal — Content OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#0c0c0e;--surface:#131316;--surface2:#1a1a1f;--border:#242429;--accent:#c8f060;--accent2:#6060f0;--text:#e8e8ec;--muted:#666672;--done:#3a5c1a;--done-text:#a8e050;--warn:#3a2a10;--warn-text:#f0b040;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Mono',monospace;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden;}
+/* SIDEBAR */
+#sidebar{width:210px;min-width:210px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:20px 0;overflow-y:auto;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:14px;letter-spacing:.08em;color:var(--accent);padding:0 18px 20px;border-bottom:1px solid var(--border);line-height:1.3;}
+.logo span{color:var(--muted);font-weight:400;font-size:10px;display:block;margin-top:2px;}
+.nav-section{padding:14px 18px 6px;font-size:9px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;}
+.nav-item{padding:7px 18px;font-size:11px;cursor:pointer;color:var(--muted);transition:all .15s;display:flex;align-items:center;gap:8px;border-left:2px solid transparent;}
+.nav-item:hover{color:var(--text);background:var(--surface2);}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(200,240,96,.05);}
+.nav-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0;}
+.sidebar-stats{margin-top:auto;padding:14px 18px;border-top:1px solid var(--border);font-size:10px;color:var(--muted);}
+.stat-row{display:flex;justify-content:space-between;padding:3px 0;}
+.stat-val{color:var(--accent);font-weight:500;}
+/* MAIN */
+#main{flex:1;overflow-y:auto;padding:28px;display:flex;flex-direction:column;gap:20px;}
+.page{display:none;}
+.page.active{display:flex;flex-direction:column;gap:18px;}
+.page-header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+.page-title{font-family:'Syne',sans-serif;font-weight:800;font-size:20px;color:var(--text);}
+.page-sub{font-size:11px;color:var(--muted);}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;}
+.card-title{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+/* OVERVIEW */
+.overview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.ov-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;}
+.ov-num{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--accent);line-height:1;margin-bottom:3px;}
+.ov-label{font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.progress-bar{background:var(--border);border-radius:2px;height:4px;overflow:hidden;margin-top:6px;}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+/* CALENDAR */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+.cal-day-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:center;padding-bottom:5px;}
+.cal-day{aspect-ratio:1;border-radius:6px;background:var(--surface2);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;position:relative;font-size:11px;color:var(--muted);min-height:36px;}
+.cal-day:hover{border-color:var(--accent);color:var(--text);}
+.cal-day.today{border-color:var(--accent2);color:var(--text);}
+.cal-day.has-content::after{content:'';position:absolute;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--accent);}
+.cal-day.posted-day{background:var(--done);border-color:var(--done-text);color:var(--done-text);}
+.cal-day.empty{background:transparent;border-color:transparent;cursor:default;}
+.cal-day-tag{font-size:8px;color:var(--accent);margin-top:1px;text-align:center;line-height:1;}
+/* VIDEOS */
+.video-list{display:flex;flex-direction:column;gap:9px;}
+.video-item{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:start;transition:border-color .15s;}
+.video-item:hover{border-color:#333340;}
+.video-item.done-item{border-color:var(--done);background:rgba(58,92,26,.15);}
+.video-item.done-item .vi-title{text-decoration:line-through;color:var(--muted);}
+.vi-check{width:18px;height:18px;border:1.5px solid var(--border);border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;transition:all .15s;font-size:10px;color:transparent;}
+.vi-check:hover{border-color:var(--accent);}
+.vi-check.checked{background:var(--accent);border-color:var(--accent);color:#000;}
+.vi-body{min-width:0;}
+.vi-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:600;margin-bottom:4px;}
+.vi-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:5px;}
+.tag{font-size:9px;letter-spacing:.06em;padding:2px 6px;border-radius:3px;text-transform:uppercase;font-weight:500;}
+.tag-reel{background:rgba(96,96,240,.2);color:#9090f8;}
+.tag-carousel{background:rgba(200,240,96,.15);color:var(--accent);}
+.tag-story{background:rgba(240,176,64,.15);color:var(--warn-text);}
+.tag-prajwal{background:rgba(200,240,96,.1);color:var(--accent);border:1px solid rgba(200,240,96,.2);}
+.tag-studio{background:rgba(96,96,240,.1);color:#9090f8;border:1px solid rgba(96,96,240,.2);}
+.tag-planned{background:rgba(102,102,114,.2);color:var(--muted);}
+.tag-shot{background:rgba(240,176,64,.15);color:var(--warn-text);}
+.tag-edited{background:rgba(200,240,96,.15);color:var(--accent);}
+.tag-posted{background:var(--done);color:var(--done-text);}
+.vi-hook{font-size:11px;color:var(--muted);font-style:italic;margin-bottom:5px;line-height:1.5;}
+.vi-actions{display:flex;flex-direction:column;gap:4px;align-items:flex-end;}
+.btn-sm{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.06em;padding:4px 8px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);text-transform:uppercase;transition:all .15s;white-space:nowrap;}
+.btn-sm:hover{border-color:var(--accent);color:var(--accent);}
+.btn-primary{background:var(--accent);color:#000;border:none;font-family:'Syne',sans-serif;font-weight:700;font-size:11px;padding:8px 16px;border-radius:6px;cursor:pointer;transition:opacity .15s;letter-spacing:.05em;}
+.btn-primary:hover{opacity:.85;}
+/* SHOT PANEL */
+.shot-panel{background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:18px;margin-top:10px;display:none;}
+.shot-panel.open{display:block;}
+.shot-timeline{display:flex;flex-direction:column;gap:7px;margin-top:10px;}
+.shot-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;}
+.shot-num{width:22px;height:22px;border-radius:50%;background:var(--border);color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;margin-top:1px;}
+.shot-row.shot-done .shot-num{background:var(--accent);color:#000;}
+.shot-body{flex:1;}
+.shot-desc{font-size:12px;color:var(--text);margin-bottom:3px;}
+.shot-detail{font-size:10px;color:var(--muted);line-height:1.5;}
+.shot-dur{font-size:10px;color:#555560;white-space:nowrap;margin-top:2px;}
+.shot-check-btn{font-size:9px;padding:3px 7px;border-radius:3px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .15s;white-space:nowrap;}
+.shot-check-btn:hover{border-color:var(--accent);color:var(--accent);}
+.shot-row.shot-done .shot-check-btn{border-color:var(--done-text);color:var(--done-text);}
+/* SCRIPT AREA */
+.script-area{width:100%;min-height:80px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:12px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text);resize:vertical;outline:none;transition:border-color .15s;line-height:1.6;}
+.script-area:focus{border-color:var(--accent);}
+.script-area::placeholder{color:var(--muted);}
+/* HOOKS */
+.hook-section{margin-bottom:20px;}
+.hook-section-title{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.hook-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:13px;margin-bottom:8px;}
+.hook-text{font-size:12px;color:var(--text);margin-bottom:8px;font-style:italic;line-height:1.5;}
+.hook-versions{display:flex;flex-direction:column;gap:5px;}
+.hook-version{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted);}
+.hv-check{width:14px;height:14px;border:1px solid var(--border);border-radius:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;font-size:9px;color:transparent;}
+.hv-check:hover{border-color:var(--accent);}
+.hv-check.checked{background:var(--accent);border-color:var(--accent);color:#000;}
+.hv-label{flex:1;}
+.hook-pct{font-size:9px;padding:1px 5px;border-radius:3px;}
+.hook-auth{background:rgba(200,240,96,.12);color:var(--accent);}
+.hook-trend{background:rgba(96,96,240,.15);color:#9090f8;}
+/* FORMS */
+.add-form{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:18px;display:none;flex-direction:column;gap:11px;}
+.add-form.open{display:flex;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-input{font-family:'DM Mono',monospace;font-size:11px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 11px;color:var(--text);outline:none;transition:border-color .15s;width:100%;}
+.form-input:focus{border-color:var(--accent);}
+.form-input::placeholder{color:var(--muted);}
+select.form-input option{background:var(--surface);}
+.form-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+/* NOTES */
+.notes-area{width:100%;min-height:120px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:13px;font-family:'DM Mono',monospace;font-size:11px;color:var(--text);resize:vertical;outline:none;transition:border-color .15s;line-height:1.6;}
+.notes-area:focus{border-color:var(--accent);}
+.notes-area::placeholder{color:var(--muted);}
+/* PILLAR GRID */
+.pillar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.p-card{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px;}
+.p-num{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--accent);}
+.p-sub{font-size:10px;color:var(--muted);}
+.p-label{font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px;}
+/* DIVIDER */
+.divider{height:1px;background:var(--border);margin:4px 0;}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+/* LOADING OVERLAY */
+#db-loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:14px;}
+.db-load-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:dbpulse 1.2s ease-in-out infinite;}
+@keyframes dbpulse{0%,100%{transform:scale(.6);opacity:.3}50%{transform:scale(1);opacity:1}}
+.db-load-text{font-family:'Syne',sans-serif;font-size:11px;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;}
+/* ERROR TOAST */
+#db-toast{display:none;position:fixed;bottom:20px;right:20px;background:var(--warn);border:1px solid var(--warn-text);border-radius:8px;padding:10px 14px;font-size:10px;color:var(--warn-text);z-index:9998;max-width:320px;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<div id="db-loading">
+  <div class="db-load-dot"></div>
+  <div class="db-load-text">Connecting to database...</div>
+</div>
+<div id="db-toast"></div>
+
+<div id="sidebar">
+  <div class="logo">PRAJWAL<br>ARCHIVES<span>Content OS · 30-day sprint</span></div>
+  <div class="nav-section">Views</div>
+  <div class="nav-item active" data-page="overview" onclick="showPage(this,'overview')"><span class="nav-dot"></span>Overview</div>
+  <div class="nav-item" data-page="calendar" onclick="showPage(this,'calendar')"><span class="nav-dot"></span>Calendar</div>
+  <div class="nav-item" data-page="videos" onclick="showPage(this,'videos')"><span class="nav-dot"></span>Videos + Shots</div>
+  <div class="nav-item" data-page="hooks" onclick="showPage(this,'hooks')"><span class="nav-dot"></span>Hook Bank</div>
+  <div class="nav-item" data-page="notes" onclick="showPage(this,'notes')"><span class="nav-dot"></span>Brain Dump</div>
+  <div class="nav-section">Filter Account</div>
+  <div class="nav-item" onclick="setFilter('prajwal',this)"><span class="nav-dot" style="background:var(--accent)"></span>Prajwal Archives</div>
+  <div class="nav-item" onclick="setFilter('studio',this)"><span class="nav-dot" style="background:#9090f8"></span>Scene Set Studio</div>
+  <div class="nav-item" onclick="setFilter('all',this)"><span class="nav-dot"></span>Both</div>
+  <div class="sidebar-stats">
+    <div class="stat-row"><span>Days left</span><span class="stat-val" id="days-left">30</span></div>
+    <div class="stat-row"><span>Planned</span><span class="stat-val" id="stat-planned">0</span></div>
+    <div class="stat-row"><span>Posted</span><span class="stat-val" id="stat-posted">0</span></div>
+    <div class="stat-row"><span>Hooks done</span><span class="stat-val" id="stat-hooks">0%</span></div>
+  </div>
+</div>
+
+<div id="main">
+
+  <!-- OVERVIEW -->
+  <div id="page-overview" class="page active">
+    <div class="page-header"><div class="page-title">Overview</div><div class="page-sub">30-day client sprint</div></div>
+    <div class="overview-grid">
+      <div class="ov-card"><div class="ov-num" id="ov-total">0</div><div class="ov-label">Planned</div></div>
+      <div class="ov-card"><div class="ov-num" id="ov-shot">0</div><div class="ov-label">Shot</div></div>
+      <div class="ov-card"><div class="ov-num" id="ov-edited">0</div><div class="ov-label">Edited</div></div>
+      <div class="ov-card"><div class="ov-num" id="ov-posted">0</div><div class="ov-label">Posted</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Sprint Progress</div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:5px;"><span>Posted</span><span id="prog-label">0 / 0</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+    <div class="two-col">
+      <div class="card"><div class="card-title">Prajwal Archives — Next Up</div><div id="next-prajwal" style="font-size:11px;color:var(--muted)">None planned yet.</div></div>
+      <div class="card"><div class="card-title">Scene Set Studio — Next Up</div><div id="next-studio" style="font-size:11px;color:var(--muted)">None planned yet.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Content Pillars</div>
+      <div class="pillar-grid" id="pillar-tracker"></div>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div id="page-calendar" class="page">
+    <div class="page-header"><div class="page-title">June 2026</div><div class="page-sub">sprint calendar</div></div>
+    <div class="card">
+      <div class="cal-grid" id="cal-labels"></div>
+      <div style="height:8px"></div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div class="card" id="cal-detail" style="display:none">
+      <div class="card-title" id="cal-detail-title">—</div>
+      <div id="cal-detail-body" style="font-size:11px;color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <!-- VIDEOS + SHOTS -->
+  <div id="page-videos" class="page">
+    <div class="page-header">
+      <div class="page-title">Videos + Shot Plans</div>
+      <button class="btn-primary" onclick="toggleAddForm()">+ Add Video</button>
+    </div>
+    <div class="add-form" id="add-form">
+      <div class="card-title">New Video</div>
+      <div class="form-row">
+        <div><div class="form-label">Title</div><input class="form-input" id="f-title" placeholder="Video title..."></div>
+        <div><div class="form-label">Hook (opening line)</div><input class="form-input" id="f-hook" placeholder="First line of video..."></div>
+      </div>
+      <div class="form-row">
+        <div><div class="form-label">Account</div>
+          <select class="form-input" id="f-account">
+            <option value="prajwal">Prajwal Archives</option>
+            <option value="studio">Scene Set Studio</option>
+          </select>
+        </div>
+        <div><div class="form-label">Format</div>
+          <select class="form-input" id="f-format">
+            <option value="reel">Reel</option>
+            <option value="carousel">Carousel</option>
+            <option value="story">Story</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div><div class="form-label">Pillar</div>
+          <select class="form-input" id="f-pillar">
+            <option value="authority">Authority / Expert</option>
+            <option value="founder">Founder Life / BTS</option>
+            <option value="fakebrand">Fake Brand Breakdown</option>
+            <option value="thinking">Design Thinking / Process</option>
+            <option value="journey">Journey / Building in Public</option>
+            <option value="transformation">Transformation / Before-After</option>
+            <option value="trend">Trend / Experiment</option>
+          </select>
+        </div>
+        <div><div class="form-label">Shoot Date</div><input class="form-input" id="f-date" type="date"></div>
+      </div>
+      <div><div class="form-label">Script / Voiceover Direction</div><textarea class="script-area" id="f-script" placeholder="Write the script or voiceover direction here... what you'll say or show." style="min-height:60px;"></textarea></div>
+      <div><div class="form-label">Shot List (comma separated)</div><input class="form-input" id="f-shots" placeholder="Wide shot desk, Close-up hands on keyboard, Logo reveal on screen..."></div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-primary" onclick="addVideo()">Add Video</button>
+        <button class="btn-sm" onclick="toggleAddForm()" style="padding:7px 14px;font-size:10px;">Cancel</button>
+        <button class="btn-sm" onclick="autoSuggestShots()" style="padding:7px 14px;font-size:10px;border-color:var(--accent);color:var(--accent)">✦ Suggest Shots</button>
+      </div>
+    </div>
+    <div class="video-list" id="video-list">
+      <div style="font-size:12px;color:var(--muted);padding:20px;text-align:center;">No videos yet. Hit + Add Video to start.</div>
+    </div>
+  </div>
+
+  <!-- HOOKS -->
+  <div id="page-hooks" class="page">
+    <div class="page-header"><div class="page-title">Hook Bank</div><div class="page-sub">60% authority · 40% trends & experiments</div></div>
+    <div class="card">
+      <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center;">
+        <input class="form-input" id="new-hook-text" placeholder="Add your own hook..." style="flex:1;">
+        <select class="form-input" id="new-hook-cat" style="width:160px;">
+          <option value="auth">Authority (60%)</option>
+          <option value="trend">Trend/Experiment (40%)</option>
+        </select>
+        <button class="btn-primary" onclick="addHook()">+ Add</button>
+      </div>
+      <div id="hooks-auth-section">
+        <div class="hook-section-title">✦ Authority / Founder / Expert — 60%</div>
+        <div id="hooks-auth"></div>
+      </div>
+      <div style="height:16px"></div>
+      <div id="hooks-trend-section">
+        <div class="hook-section-title" style="color:#9090f8;">◈ Trends / Experiments / Other — 40%</div>
+        <div id="hooks-trend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div id="page-notes" class="page">
+    <div class="page-header"><div class="page-title">Brain Dump</div><div class="page-sub">drop it all here</div></div>
+    <div class="card"><div class="card-title">Raw Ideas</div><textarea class="notes-area" id="notes-raw" placeholder="Any idea, half-formed thought, observation, random concept — just type it."></textarea></div>
+    <div class="card"><div class="card-title">ICP Notes — Ideal Client</div><textarea class="notes-area" id="notes-icp" placeholder="Who is your ideal client? What do they want? What are they struggling with? Where do they hang out?"></textarea></div>
+    <div class="card"><div class="card-title">What's Working</div><textarea class="notes-area" id="notes-working" placeholder="Track what's getting views, saves, DMs. Formats, hooks, topics that are resonating..."></textarea></div>
+    <div class="card"><div class="card-title">Template System Notes</div><textarea class="notes-area" id="notes-template" placeholder="Intro motion style, font, outro, transitions — lock your template here so editor always knows..."></textarea></div>
+  </div>
+
+</div>
+
+<script>
+// ─── SUPABASE CONFIG ──────────────────────────────────────────────────────────
+// Replace these two values with your Supabase project credentials
+const SUPABASE_URL = 'YOUR_SUPABASE_URL';       // e.g. https://abcdefgh.supabase.co
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';      // Settings → API → anon public
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ─── STATIC DATA ─────────────────────────────────────────────────────────────
+const PILLAR_LABELS={authority:"Authority",founder:"Founder BTS",fakebrand:"Fake Brand",thinking:"Design Thinking",journey:"Journey",transformation:"Transformation",trend:"Trend/Experiment"};
+
+const SEED_HOOKS_AUTH=[
+  {id:1,text:"If I got [Big Brand] as a client tomorrow, here's exactly what I'd do.",versions:[{label:"Logo breakdown",done:false},{label:"Full brand audit",done:false},{label:"Social strategy angle",done:false}]},
+  {id:2,text:"This is what a [Brand]'s marketing looks like when you're not paying attention. And this is what it looks like when you are.",versions:[{label:"Comparison reel",done:false},{label:"Before/after carousel",done:false},{label:"Fake brand version",done:false}]},
+  {id:3,text:"If I were starting my studio from scratch with no clients, here's the only thing I'd do first.",versions:[{label:"Process reveal",done:false},{label:"Founder story",done:false},{label:"Authority how-to",done:false}]},
+  {id:4,text:"The shape came last.",versions:[{label:"Logo reveal mystical",done:false},{label:"Design process angle",done:false},{label:"Founder milestone",done:false}]},
+  {id:5,text:"What comes before the shape?",versions:[{label:"Open question hook",done:false},{label:"Educational process",done:false},{label:"Philosophical reel",done:false}]},
+  {id:6,text:"I didn't design this logo. I uncovered it.",versions:[{label:"Logo reveal",done:false},{label:"Process story",done:false},{label:"Client pitch angle",done:false}]},
+  {id:7,text:"Just [X] things took my client from invisible to unforgettable.",versions:[{label:"Case study reel",done:false},{label:"Authority carousel",done:false},{label:"Fake brand version",done:false}]},
+  {id:8,text:"Here's what [Big Brand]'s marketing is missing — and how I'd fix it.",versions:[{label:"Unsolicited audit reel",done:false},{label:"Carousel breakdown",done:false},{label:"Voiceover B-roll",done:false}]},
+  {id:9,text:"I built this studio with no clients. Here's what actually got me the first one.",versions:[{label:"Founder story",done:false},{label:"Building in public",done:false},{label:"Authority hook",done:false}]},
+  {id:10,text:"Not to flex, but I'm pretty good at making brands look like they cost 10x more.",versions:[{label:"Confident authority",done:false},{label:"Work showcase",done:false},{label:"Client pitch angle",done:false}]},
+  {id:11,text:"30 seconds of branding advice I'd give my best friend starting a business.",versions:[{label:"Quick reel",done:false},{label:"Voiceover BTS",done:false},{label:"Carousel tips",done:false}]},
+  {id:12,text:"This is what a good logo looks like. This is what a great one does.",versions:[{label:"Comparison reel",done:false},{label:"Educational carousel",done:false},{label:"Process video",done:false}]},
+  {id:13,text:"If I were a brand owner, this is the one thing I'd never compromise on.",versions:[{label:"Authority opinion",done:false},{label:"Founder POV",done:false},{label:"Myth-busting angle",done:false}]},
+  {id:14,text:"I've worked on brands you know. Here's what they all had in common.",versions:[{label:"Authority credibility",done:false},{label:"Case study tease",done:false},{label:"Carousel",done:false}]},
+  {id:15,text:"This is day [X] of making fake campaigns for dream clients until one hires me.",versions:[{label:"Series opener",done:false},{label:"Day 1 reel",done:false},{label:"Ongoing series",done:false}]},
+  {id:16,text:"Here's how I would rebrand [Celebrity/Brand] if they gave me the brief.",versions:[{label:"Fake case study",done:false},{label:"Concept carousel",done:false},{label:"Reel breakdown",done:false}]},
+  {id:17,text:"The reason most small brands look cheap has nothing to do with budget.",versions:[{label:"Myth-busting authority",done:false},{label:"Educational reel",done:false},{label:"Voiceover BTS",done:false}]},
+  {id:18,text:"I started my studio quietly. Here's what I wish I'd posted on day one.",versions:[{label:"Founder reflection",done:false},{label:"Building in public",done:false},{label:"Storytelling reel",done:false}]},
+  {id:19,text:"What if I told you that the most powerful brand asset isn't your logo?",versions:[{label:"Educational hook",done:false},{label:"Authority reel",done:false},{label:"Carousel",done:false}]},
+  {id:20,text:"Everyone tells you to 'build a brand' — nobody shows you what that actually means. Here's [X] seconds.",versions:[{label:"Expert breakdown",done:false},{label:"Voiceover B-roll",done:false},{label:"Carousel",done:false}]},
+  {id:21,text:"I've been building something quietly. Here's what it is.",versions:[{label:"Studio reveal",done:false},{label:"Logo launch",done:false},{label:"Founder intro",done:false}]},
+  {id:22,text:"Here's what [Brand]'s identity would look like if they actually understood their audience.",versions:[{label:"Fake rebrand",done:false},{label:"Carousel breakdown",done:false},{label:"Reel concept",done:false}]},
+  {id:23,text:"The difference between a logo and a brand — most people get this wrong.",versions:[{label:"Educational reel",done:false},{label:"Myth-busting",done:false},{label:"Carousel",done:false}]},
+  {id:24,text:"If you can't explain your brand in one sentence, you don't have one.",versions:[{label:"Authority opinion",done:false},{label:"Founder POV",done:false},{label:"Educational hook",done:false}]},
+  {id:25,text:"Over the past [X] months I've been quietly building a creative studio. Here's where it stands.",versions:[{label:"Building in public",done:false},{label:"Progress update",done:false},{label:"Founder milestone",done:false}]},
+  {id:26,text:"Here are [X] things I would never do with a client's brand. And why.",versions:[{label:"Authority list",done:false},{label:"Carousel",done:false},{label:"Voiceover BTS",done:false}]},
+  {id:27,text:"This is what [X] weeks of free work looks like before you charge a single rupee.",versions:[{label:"Hustle transparency",done:false},{label:"Founder story",done:false},{label:"Value reel",done:false}]},
+  {id:28,text:"Nobody talks about how long it actually takes to build a brand that lasts.",versions:[{label:"Myth-busting",done:false},{label:"Authority take",done:false},{label:"Founder reflection",done:false}]},
+  {id:29,text:"Here's every mistake I made in my first fake brand project — and what I fixed.",versions:[{label:"Lessons learnt",done:false},{label:"Case study",done:false},{label:"Honest founder",done:false}]},
+  {id:30,text:"A good brand doesn't scream. It stays.",versions:[{label:"Philosophy reel",done:false},{label:"Design POV",done:false},{label:"Mystical hook",done:false}]},
+  {id:31,text:"Most brands are dressed. Few are designed.",versions:[{label:"Authority statement",done:false},{label:"Contrast reel",done:false},{label:"Caption hook",done:false}]},
+  {id:32,text:"What I would do if a local business gave me 48 hours and zero budget.",versions:[{label:"Challenge reel",done:false},{label:"Case study",done:false},{label:"Process video",done:false}]},
+  {id:33,text:"Three things every brand gets wrong before they spend a single dollar on ads.",versions:[{label:"Educational list",done:false},{label:"Carousel",done:false},{label:"Voiceover reel",done:false}]},
+  {id:34,text:"Here's the creative brief I'd write for myself if I were the client.",versions:[{label:"Meta authority",done:false},{label:"Process insight",done:false},{label:"Founder POV",done:false}]},
+  {id:35,text:"I see so many businesses spending on ads before their brand is ready. Here's what to fix first.",versions:[{label:"Authority warning",done:false},{label:"Educational reel",done:false},{label:"Myth-busting",done:false}]},
+  {id:36,text:"What makes a brand feel expensive — even when it isn't.",versions:[{label:"Design secret",done:false},{label:"Educational",done:false},{label:"Comparison reel",done:false}]},
+  {id:37,text:"My studio doesn't have 10 clients. But it has a mark. That's where it starts.",versions:[{label:"Founder milestone",done:false},{label:"Logo launch",done:false},{label:"Building in public",done:false}]},
+  {id:38,text:"Here's what I wish someone told me before I started a creative studio.",versions:[{label:"Lessons learnt",done:false},{label:"Founder story",done:false},{label:"Authority reflection",done:false}]},
+  {id:39,text:"The brands that win aren't the loudest. They're the most consistent.",versions:[{label:"Brand philosophy",done:false},{label:"Authority take",done:false},{label:"Carousel",done:false}]},
+  {id:40,text:"Full funnel marketing sounds complex. Here's what it actually means for a small business.",versions:[{label:"Educational breakdown",done:false},{label:"Carousel",done:false},{label:"Voiceover reel",done:false}]},
+];
+
+const SEED_HOOKS_TREND=[
+  {id:101,text:"I tried [new content trend] for 7 days. Here's what happened to my reach.",versions:[{label:"Experiment reel",done:false},{label:"Results breakdown",done:false},{label:"Honest review",done:false}]},
+  {id:102,text:"POV: you're watching a marketing agency approach a business cold.",versions:[{label:"POV reel",done:false},{label:"BTS approach",done:false},{label:"Cinematic version",done:false}]},
+  {id:103,text:"I'm building a full-funnel marketing agency in public. Week [X].",versions:[{label:"Weekly update",done:false},{label:"Building in public",done:false},{label:"Founder series",done:false}]},
+  {id:104,text:"No client. No brief. Just me.",versions:[{label:"Logo reveal",done:false},{label:"Personal brand launch",done:false},{label:"Studio intro",done:false}]},
+  {id:105,text:"This is what [X] of free marketing work looks like before you start charging.",versions:[{label:"Founder transparency",done:false},{label:"Hustle BTS",done:false},{label:"Value reel",done:false}]},
+  {id:106,text:"Cheap vs expensive branding. You can always tell the difference — here's how.",versions:[{label:"Comparison trend reel",done:false},{label:"Educational carousel",done:false},{label:"Myth-busting",done:false}]},
+  {id:107,text:"I approached [X] businesses this week. Here's who said yes.",versions:[{label:"POV approach series",done:false},{label:"Weekly results reel",done:false},{label:"Founder update",done:false}]},
+  {id:108,text:"Day [X] of trying to get my first paid client.",versions:[{label:"Series vlog",done:false},{label:"Raw founder content",done:false},{label:"Building in public",done:false}]},
+  {id:109,text:"Things I would do differently if I restarted my studio from zero.",versions:[{label:"Lessons learnt reel",done:false},{label:"Authority reflection",done:false},{label:"Founder story",done:false}]},
+  {id:110,text:"The marketing trend everyone is doing wrong right now.",versions:[{label:"Trend commentary",done:false},{label:"Expert opinion",done:false},{label:"Comparison reel",done:false}]},
+  {id:111,text:"I tested [trending format] for my studio. Honest results.",versions:[{label:"Experiment reel",done:false},{label:"Data-driven post",done:false},{label:"Voiceover breakdown",done:false}]},
+  {id:112,text:"What running a creative studio actually looks like on a random Tuesday.",versions:[{label:"Day in the life",done:false},{label:"Raw BTS",done:false},{label:"Cinematic DITL",done:false}]},
+  {id:113,text:"POV: you're a one-person marketing agency trying to land the first client.",versions:[{label:"POV reel",done:false},{label:"Cinematic BTS",done:false},{label:"Founder series",done:false}]},
+  {id:114,text:"I cold-approached [X] businesses this week. Here's every reaction.",versions:[{label:"Results reel",done:false},{label:"POV series",done:false},{label:"Weekly recap",done:false}]},
+  {id:115,text:"What it actually looks like to build a studio from zero — day [X].",versions:[{label:"Day series",done:false},{label:"Building in public",done:false},{label:"Vlog style",done:false}]},
+  {id:116,text:"I made a fake campaign for [Dream Brand] — no one asked me to.",versions:[{label:"Unsolicited project",done:false},{label:"Concept reel",done:false},{label:"Dream client series",done:false}]},
+  {id:117,text:"Trying the most viral content format for 7 days as a marketing founder. Here's what happened.",versions:[{label:"Experiment reel",done:false},{label:"Honest results",done:false},{label:"Data breakdown",done:false}]},
+  {id:118,text:"The founder life nobody shows you — the in-between hours.",versions:[{label:"Raw BTS",done:false},{label:"Day in life",done:false},{label:"Cinematic lifestyle",done:false}]},
+  {id:119,text:"Spending a full day approaching businesses in [City] with my camera. Watch what happens.",versions:[{label:"POV day reel",done:false},{label:"Street approach",done:false},{label:"Documentary style",done:false}]},
+  {id:120,text:"I'm testing whether organic content alone can land a client in 30 days.",versions:[{label:"Experiment series",done:false},{label:"Building in public",done:false},{label:"Progress reel",done:false}]},
+  {id:121,text:"Weekend as a creative studio founder — no client, full focus.",versions:[{label:"Weekend DITL",done:false},{label:"Lifestyle reel",done:false},{label:"Cinematic BTS",done:false}]},
+  {id:122,text:"What I consume vs what I create — the weekly breakdown.",versions:[{label:"Founder habit",done:false},{label:"Comparison reel",done:false},{label:"Honest founder",done:false}]},
+  {id:123,text:"Things I stopped doing that made me a better creative.",versions:[{label:"Lessons reel",done:false},{label:"Myth-busting",done:false},{label:"Authority list",done:false}]},
+  {id:124,text:"Redesigning my own brand as if I were a client. Brutal self-audit.",versions:[{label:"Self-audit reel",done:false},{label:"Process video",done:false},{label:"Transparent founder",done:false}]},
+  {id:125,text:"I gave myself 60 minutes to concept a full brand. Here's what came out.",versions:[{label:"Speed challenge",done:false},{label:"Process reel",done:false},{label:"Authority showcase",done:false}]},
+  {id:126,text:"Running a studio and applying for jobs at the same time. Here's what that's like.",versions:[{label:"Raw founder truth",done:false},{label:"Building in public",done:false},{label:"Relatable reel",done:false}]},
+  {id:127,text:"Lessons from watching 50 brand reveal reels in one sitting.",versions:[{label:"Research breakdown",done:false},{label:"Educational reel",done:false},{label:"Authority commentary",done:false}]},
+  {id:128,text:"What my content strategy looks like vs what I thought it would look like.",versions:[{label:"Honest update",done:false},{label:"Comparison reel",done:false},{label:"Founder reality",done:false}]},
+];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let state={
+  videos:[],
+  hooks:{auth:[...SEED_HOOKS_AUTH],trend:[...SEED_HOOKS_TREND]},
+  notes:{raw:'',icp:'',working:'',template:''},
+  filter:'all'
+};
+
+// ─── SUPABASE: SAVE OPERATIONS ───────────────────────────────────────────────
+async function saveVideo(v){
+  const{error}=await sb.from('videos').upsert({
+    id:v.id,title:v.title,hook:v.hook,account:v.account,
+    format:v.format,pillar:v.pillar,date:v.date||null,
+    script:v.script,shots:v.shots,status:v.status,
+    shot_panel_open:v.shotPanelOpen
+  });
+  if(error)showToast('Save failed: '+error.message);
+}
+
+async function deleteVideoDB(id){
+  const{error}=await sb.from('videos').delete().eq('id',id);
+  if(error)showToast('Delete failed: '+error.message);
+}
+
+async function saveHook(h,cat){
+  const{error}=await sb.from('hooks').upsert({id:h.id,text:h.text,cat,versions:h.versions});
+  if(error)showToast('Hook save failed: '+error.message);
+}
+
+let _notesTimer=null;
+function scheduleNoteSave(){
+  clearTimeout(_notesTimer);
+  _notesTimer=setTimeout(async()=>{
+    const{error}=await sb.from('notes').upsert({
+      id:1,raw:state.notes.raw,icp:state.notes.icp,
+      working:state.notes.working,template:state.notes.template
+    });
+    if(error)showToast('Notes save failed: '+error.message);
+  },800);
+}
+
+// ─── SUPABASE: LOAD ALL DATA ─────────────────────────────────────────────────
+async function loadAll(){
+  const[vRes,hRes,nRes]=await Promise.all([
+    sb.from('videos').select('*').order('id',{ascending:true}),
+    sb.from('hooks').select('*').order('id',{ascending:true}),
+    sb.from('notes').select('*').eq('id',1).maybeSingle()
+  ]);
+
+  if(vRes.error){
+    console.error('[db] videos:',vRes.error.message);
+  } else {
+    state.videos=(vRes.data||[]).map(r=>({
+      id:r.id,title:r.title,hook:r.hook||'',account:r.account,
+      format:r.format,pillar:r.pillar,date:r.date||'',
+      script:r.script||'',shots:r.shots||[],
+      status:r.status,shotPanelOpen:r.shot_panel_open||false
+    }));
+  }
+
+  if(hRes.error){
+    console.error('[db] hooks:',hRes.error.message);
+  } else if(hRes.data&&hRes.data.length>0){
+    state.hooks.auth=hRes.data.filter(h=>h.cat==='auth').map(h=>({id:h.id,text:h.text,versions:h.versions}));
+    state.hooks.trend=hRes.data.filter(h=>h.cat==='trend').map(h=>({id:h.id,text:h.text,versions:h.versions}));
+  } else {
+    await seedHooks();
+  }
+
+  if(!nRes.error&&nRes.data){
+    state.notes={
+      raw:nRes.data.raw||'',icp:nRes.data.icp||'',
+      working:nRes.data.working||'',template:nRes.data.template||''
+    };
+  }
+}
+
+async function seedHooks(){
+  const rows=[
+    ...SEED_HOOKS_AUTH.map(h=>({id:h.id,text:h.text,cat:'auth',versions:h.versions})),
+    ...SEED_HOOKS_TREND.map(h=>({id:h.id,text:h.text,cat:'trend',versions:h.versions}))
+  ];
+  const{error}=await sb.from('hooks').insert(rows);
+  if(error)console.error('[db] seedHooks:',error.message);
+}
+
+// ─── UI HELPERS ───────────────────────────────────────────────────────────────
+let _toastTimer=null;
+function showToast(msg){
+  const el=document.getElementById('db-toast');
+  el.textContent='⚠ '+msg;
+  el.style.display='block';
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>el.style.display='none',5000);
+}
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+function showPage(el,id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  el.classList.add('active');
+  renderAll();
+}
+function setFilter(f,el){
+  state.filter=f;
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-videos').classList.add('active');
+  renderVideos();
+}
+
+// ─── CALENDAR ────────────────────────────────────────────────────────────────
+function buildCalendar(){
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  document.getElementById('cal-labels').innerHTML=days.map(d=>`<div class="cal-day-label">${d}</div>`).join('');
+  const grid=document.getElementById('cal-grid');
+  grid.innerHTML='';
+  const firstDay=new Date(2026,5,1).getDay();
+  const daysInMonth=30;
+  const today=6;
+  for(let i=0;i<firstDay;i++) grid.innerHTML+=`<div class="cal-day empty"></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const vids=state.videos.filter(v=>{if(!v.date)return false;const vd=new Date(v.date);return vd.getUTCDate()===d&&vd.getUTCMonth()===5;});
+    const allPosted=vids.length>0&&vids.every(v=>v.status==='posted');
+    const tag=vids.length>0?`<div class="cal-day-tag">${vids.length}v</div>`:'';
+    grid.innerHTML+=`<div class="cal-day ${d===today?'today':''} ${allPosted?'posted-day':''} ${vids.length>0?'has-content':''}" onclick="showCalDay(${d})">
+      <span>${d}</span>${tag}</div>`;
+  }
+}
+function showCalDay(d){
+  const vids=state.videos.filter(v=>{if(!v.date)return false;const vd=new Date(v.date);return vd.getUTCDate()===d&&vd.getUTCMonth()===5;});
+  const el=document.getElementById('cal-detail');
+  el.style.display='block';
+  document.getElementById('cal-detail-title').textContent=`June ${d}`;
+  document.getElementById('cal-detail-body').innerHTML=vids.length===0
+    ?'<span style="color:var(--muted)">Nothing scheduled.</span>'
+    :vids.map(v=>`<div style="padding:6px 0;border-bottom:1px solid var(--border)">
+      <span style="font-family:'Syne',sans-serif;font-weight:600;font-size:13px">${v.title}</span>
+      <span class="tag tag-${v.account}" style="margin-left:6px">${v.account==='prajwal'?'Prajwal':'Studio'}</span>
+      <span class="tag tag-${v.status}" style="margin-left:4px">${v.status}</span>
+      ${v.hook?`<div style="font-size:10px;color:var(--muted);font-style:italic;margin-top:3px">"${v.hook}"</div>`:''}
+    </div>`).join('');
+}
+
+// ─── SHOT SUGGESTIONS ────────────────────────────────────────────────────────
+const SHOT_TEMPLATES={
+  authority:[
+    {desc:"Wide shot — you at your workspace",detail:"Natural light. Clean desk. Camera at eye level or slightly above.",dur:"2-3s"},
+    {desc:"Medium shot — you explaining to camera",detail:"No talking head — use this for B-roll while voiceover plays. Look intentional.",dur:"3-5s"},
+    {desc:"Close-up — hands working (pen, tablet, keyboard)",detail:"Shows the craft and human element. Golden ratio: make it feel deliberate.",dur:"2-4s"},
+    {desc:"Screen recording — your design software",detail:"Show the process without over-explaining. Timelapse or sped-up works great.",dur:"3-5s"},
+    {desc:"Final reveal — work on screen or printed",detail:"Clean background. Let it breathe. Hold for 2-3 seconds minimum.",dur:"3s"},
+    {desc:"Outro — logo mark appears",detail:"Subtle animation or hard cut to mark. No text needed.",dur:"2-3s"},
+  ],
+  founder:[
+    {desc:"Wide shot — arriving at workspace or coffee shop",detail:"POV or DJI Osmo tracking shot. Sets the scene authentically.",dur:"2-3s"},
+    {desc:"POV walk — approaching a business or location",detail:"Hold camera at chest height. Keep steady. Let environment fill the frame.",dur:"3-5s"},
+    {desc:"Medium — you doing real work (not posed)",detail:"Candid feel. Reviewing notes, on a call, sketching. Not looking at camera.",dur:"3-4s"},
+    {desc:"Close-up — notepad, sketches, phone screen",detail:"Text captions overlay here. Details that tell the story without words.",dur:"2-3s"},
+    {desc:"Talking piece — direct to camera",detail:"No need for talking head. Use voiceover over B-roll instead — more cinematic.",dur:"varies"},
+    {desc:"End card — quiet moment or logo",detail:"A beat of stillness before the CTA. Don't rush the ending.",dur:"2-3s"},
+  ],
+  fakebrand:[
+    {desc:"Opening — brand logo or social page on screen",detail:"Screen record their actual Instagram or website. No commentary yet.",dur:"2-3s"},
+    {desc:"Problem reveal — zoom in on weak element",detail:"Circle or highlight the specific issue. Text caption explains it.",dur:"2-3s"},
+    {desc:"Your solution — show your sketch or concept",detail:"Hand drawing or tablet sketch. Raw and real beats polished here.",dur:"3-5s"},
+    {desc:"Mock-up reveal — your redesign presented",detail:"Clean flat-lay or screen. Side-by-side if possible.",dur:"3-4s"},
+    {desc:"Comparison cut — before vs after",detail:"Quick cut rhythm. Let the visual do the talking.",dur:"2-3s each"},
+    {desc:"CTA — end on your mark or a question",detail:"'What would you change?' invites comments without begging.",dur:"2-3s"},
+  ],
+  thinking:[
+    {desc:"Opening hook — text on black or desk",detail:"The mystical hook line appears first. No face needed.",dur:"2-3s"},
+    {desc:"Sketch phase — rough concepts on paper",detail:"Time-lapse or real speed. Show the mess. It's relatable and human.",dur:"3-5s"},
+    {desc:"Iteration — multiple options on screen",detail:"Show the options you rejected. Rejection = thinking = authority.",dur:"3-4s"},
+    {desc:"Refinement close-up — zoomed into details",detail:"Bezier curves, kerning, negative space decisions. Micro-craft.",dur:"2-3s"},
+    {desc:"Final mark — clean reveal",detail:"White or black background. Full 3 seconds. No rush.",dur:"3s"},
+    {desc:"Process grid — all stages side by side",detail:"Great for carousel end card or reel last frame.",dur:"2-3s"},
+  ],
+  transformation:[
+    {desc:"Before — show the original (screenshot or footage)",detail:"No judgment. Just document the starting point clearly.",dur:"2-3s"},
+    {desc:"Process montage — 3-4 quick cuts of work",detail:"Fast pace. Shows effort without showing everything.",dur:"1-2s each"},
+    {desc:"Reveal — the after, full screen",detail:"Hold it. Don't cut away immediately. Let the viewer absorb.",dur:"3-4s"},
+    {desc:"Side by side — before and after split screen",detail:"If possible. Or sequential cut with sound cue.",dur:"3s"},
+    {desc:"Reaction or result — text or caption",detail:"Views, client response, or your own reflection. Keeps it human.",dur:"2-3s"},
+  ],
+  journey:[
+    {desc:"Opening scene — where you are today",detail:"Show the environment. Morning light, coffee, workspace. Cinematic DJI shot.",dur:"3-5s"},
+    {desc:"The challenge — text caption over B-roll",detail:"What you're working through. No need to explain with words.",dur:"3-4s"},
+    {desc:"The action — you doing the thing",detail:"Approaching, creating, building, showing up. Document, don't perform.",dur:"4-6s"},
+    {desc:"The result or insight — end card text",detail:"One line. The lesson. The realisation. The progress.",dur:"3s"},
+    {desc:"Logo or name — quiet close",detail:"Builds brand recognition across every episode.",dur:"2s"},
+  ],
+  trend:[
+    {desc:"Trend hook — match the format",detail:"Whatever the trend format is — mirror it first, then make it yours.",dur:"1-2s"},
+    {desc:"Your niche angle — pivot to your world",detail:"Make the trend relevant to branding, design, or studio life.",dur:"3-5s"},
+    {desc:"Your twist — subvert or add value",detail:"The reason to stay. Your take is what makes it worth watching.",dur:"3-5s"},
+    {desc:"CTA or reaction invite",detail:"'Drop your take' or 'Would you do this?' — invites comments naturally.",dur:"2s"},
+  ],
+};
+
+function autoSuggestShots(){
+  const pillar=document.getElementById('f-pillar').value;
+  const shots=(SHOT_TEMPLATES[pillar]||SHOT_TEMPLATES.authority).map(s=>s.desc).join(', ');
+  document.getElementById('f-shots').value=shots;
+}
+
+// ─── VIDEOS ──────────────────────────────────────────────────────────────────
+function toggleAddForm(){document.getElementById('add-form').classList.toggle('open');}
+
+function addVideo(){
+  const title=document.getElementById('f-title').value.trim();
+  if(!title)return;
+  const pillar=document.getElementById('f-pillar').value;
+  const shotsRaw=document.getElementById('f-shots').value;
+  const shotTemplate=SHOT_TEMPLATES[pillar]||[];
+  const shotNames=shotsRaw.split(',').map(s=>s.trim()).filter(Boolean);
+  const shots=shotNames.map((name)=>{
+    const tmpl=shotTemplate.find(t=>t.desc.toLowerCase().includes(name.toLowerCase().split(' ')[0]))||null;
+    return{desc:name,detail:tmpl?tmpl.detail:'',dur:tmpl?tmpl.dur:'—',done:false};
+  });
+  const v={
+    id:Date.now(),
+    title,
+    hook:document.getElementById('f-hook').value.trim(),
+    account:document.getElementById('f-account').value,
+    format:document.getElementById('f-format').value,
+    pillar,
+    date:document.getElementById('f-date').value,
+    script:document.getElementById('f-script').value.trim(),
+    shots,
+    status:'planned',
+    shotPanelOpen:false,
+  };
+  state.videos.push(v);
+  saveVideo(v);
+  ['f-title','f-hook','f-shots','f-script'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-date').value='';
+  document.getElementById('add-form').classList.remove('open');
+  renderAll();
+}
+
+function cycleStatus(id){
+  const v=state.videos.find(v=>v.id===id);
+  if(!v)return;
+  const c=['planned','shot','edited','posted'];
+  v.status=c[(c.indexOf(v.status)+1)%c.length];
+  saveVideo(v);
+  renderAll();
+}
+
+function deleteVideo(id){
+  if(!confirm('Delete this video?'))return;
+  state.videos=state.videos.filter(v=>v.id!==id);
+  deleteVideoDB(id);
+  renderAll();
+}
+
+function toggleShotPanel(id){
+  const v=state.videos.find(v=>v.id===id);
+  if(v){v.shotPanelOpen=!v.shotPanelOpen;renderVideos();}
+}
+
+function toggleShot(vid,sidx){
+  const v=state.videos.find(v=>v.id===vid);
+  if(v&&v.shots[sidx]){
+    v.shots[sidx].done=!v.shots[sidx].done;
+    saveVideo(v);
+    renderVideos();
+  }
+}
+
+function nextStatus(s){return{planned:'→ Shot',shot:'→ Edited',edited:'→ Posted',posted:'↺ Reset'}[s]||'→ Shot';}
+
+function renderVideos(){
+  const list=document.getElementById('video-list');
+  let vids=state.videos;
+  if(state.filter!=='all') vids=vids.filter(v=>v.account===state.filter);
+  if(vids.length===0){
+    list.innerHTML=`<div style="font-size:12px;color:var(--muted);padding:20px;text-align:center">No videos yet. Hit + Add Video to start.</div>`;
+    return;
+  }
+  list.innerHTML=vids.map(v=>{
+    const shotsDone=v.shots.filter(s=>s.done).length;
+    const shotsTotal=v.shots.length;
+    const shotBtnLabel=v.shotPanelOpen?'▲ Hide Shots':'▼ Shot Plan'+(shotsTotal?` (${shotsDone}/${shotsTotal})`:'');
+    const shotPanel=v.shotPanelOpen?`
+      <div class="shot-panel open">
+        <div style="font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:8px">Shot Timeline</div>
+        ${v.script?`<div style="margin-bottom:10px"><div style="font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px">Script / Voiceover Direction</div><div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px;font-size:11px;color:var(--text);line-height:1.6;white-space:pre-wrap">${v.script}</div></div>`:''}
+        ${shotsTotal===0?`<div style="font-size:11px;color:var(--muted)">No shots added. Edit video to add a shot list.</div>`:''}
+        <div class="shot-timeline">
+          ${v.shots.map((s,i)=>`
+            <div class="shot-row ${s.done?'shot-done':''}">
+              <div class="shot-num">${i+1}</div>
+              <div class="shot-body">
+                <div class="shot-desc">${s.desc}</div>
+                ${s.detail?`<div class="shot-detail">${s.detail}</div>`:''}
+                ${s.dur&&s.dur!=='—'?`<div class="shot-dur">⏱ ${s.dur}</div>`:''}
+              </div>
+              <button class="shot-check-btn" onclick="toggleShot(${v.id},${i})">${s.done?'✓ Done':'Mark done'}</button>
+            </div>`).join('')}
+        </div>
+      </div>`:''
+    ;
+    return `<div class="video-item ${v.status==='posted'?'done-item':''}" id="vi-${v.id}">
+      <div class="vi-check ${v.status==='posted'?'checked':''}" onclick="cycleStatus(${v.id})">${v.status==='posted'?'✓':''}</div>
+      <div class="vi-body">
+        <div class="vi-title">${v.title}</div>
+        <div class="vi-meta">
+          <span class="tag tag-${v.format}">${v.format}</span>
+          <span class="tag tag-${v.account}">${v.account==='prajwal'?'Prajwal':'Studio'}</span>
+          <span class="tag tag-${v.status}">${v.status}</span>
+          ${v.pillar?`<span class="tag" style="background:rgba(100,100,120,.2);color:var(--muted)">${PILLAR_LABELS[v.pillar]||v.pillar}</span>`:''}
+          ${v.date?`<span style="font-size:9px;color:var(--muted)">${new Date(v.date).toLocaleDateString('en-GB',{month:'short',day:'numeric',timeZone:'UTC'})}</span>`:''}
+        </div>
+        ${v.hook?`<div class="vi-hook">"${v.hook}"</div>`:''}
+        ${shotPanel}
+      </div>
+      <div class="vi-actions">
+        <button class="btn-sm" onclick="cycleStatus(${v.id})">${nextStatus(v.status)}</button>
+        <button class="btn-sm" onclick="toggleShotPanel(${v.id})">${shotBtnLabel}</button>
+        <button class="btn-sm" onclick="deleteVideo(${v.id})" style="color:#555">del</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── HOOKS ───────────────────────────────────────────────────────────────────
+function renderHooks(){
+  ['auth','trend'].forEach(cat=>{
+    const el=document.getElementById('hooks-'+cat);
+    el.innerHTML=state.hooks[cat].map(h=>`
+      <div class="hook-card">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="hook-text" style="margin-bottom:0">"${h.text}"</div>
+          <span class="hook-pct ${cat==='auth'?'hook-auth':'hook-trend'}">${cat==='auth'?'AUTH':'TREND'}</span>
+        </div>
+        <div style="font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">Versions used →</div>
+        <div class="hook-versions">
+          ${h.versions.map((v,i)=>`
+            <div class="hook-version">
+              <div class="hv-check ${v.done?'checked':''}" onclick="toggleHV('${cat}',${h.id},${i})">${v.done?'✓':''}</div>
+              <div class="hv-label" style="${v.done?'text-decoration:line-through;color:var(--muted)':''}">${v.label}</div>
+              ${v.done?`<span class="hook-pct" style="background:var(--done);color:var(--done-text)">done</span>`:''}
+            </div>`).join('')}
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px;">
+          <input class="form-input" id="hvi-${cat}-${h.id}" placeholder="Add version angle..." style="flex:1;font-size:10px;padding:5px 8px;">
+          <button class="btn-sm" onclick="addHV('${cat}',${h.id})">+</button>
+        </div>
+      </div>`).join('');
+  });
+}
+
+function toggleHV(cat,hid,idx){
+  const h=state.hooks[cat].find(h=>h.id===hid);
+  if(h){h.versions[idx].done=!h.versions[idx].done;saveHook(h,cat);renderHooks();updateStats();}
+}
+function addHV(cat,hid){
+  const inp=document.getElementById(`hvi-${cat}-${hid}`);
+  const val=inp.value.trim();
+  if(!val)return;
+  const h=state.hooks[cat].find(h=>h.id===hid);
+  if(h){h.versions.push({label:val,done:false});inp.value='';saveHook(h,cat);renderHooks();}
+}
+function addHook(){
+  const txt=document.getElementById('new-hook-text').value.trim();
+  const cat=document.getElementById('new-hook-cat').value;
+  if(!txt)return;
+  const h={id:Date.now(),text:txt,versions:[{label:'Original',done:false},{label:'Alt angle',done:false}]};
+  state.hooks[cat].push(h);
+  document.getElementById('new-hook-text').value='';
+  saveHook(h,cat);
+  renderHooks();
+}
+
+// ─── OVERVIEW ────────────────────────────────────────────────────────────────
+function renderOverview(){
+  const total=state.videos.length;
+  const shot=state.videos.filter(v=>['shot','edited','posted'].includes(v.status)).length;
+  const edited=state.videos.filter(v=>['edited','posted'].includes(v.status)).length;
+  const posted=state.videos.filter(v=>v.status==='posted').length;
+  document.getElementById('ov-total').textContent=total;
+  document.getElementById('ov-shot').textContent=shot;
+  document.getElementById('ov-edited').textContent=edited;
+  document.getElementById('ov-posted').textContent=posted;
+  const pct=total>0?Math.round(posted/total*100):0;
+  document.getElementById('progress-fill').style.width=pct+'%';
+  document.getElementById('prog-label').textContent=`${posted} / ${total} videos`;
+  const np=state.videos.find(v=>v.account==='prajwal'&&v.status!=='posted');
+  const ns=state.videos.find(v=>v.account==='studio'&&v.status!=='posted');
+  document.getElementById('next-prajwal').innerHTML=np
+    ?`<div style="font-family:'Syne',sans-serif;font-size:12px;font-weight:600;margin-bottom:3px">${np.title}</div><div style="font-size:10px;color:var(--muted)">${np.status} · ${PILLAR_LABELS[np.pillar]||''}</div>`
+    :`<span style="color:var(--muted);font-size:11px">All done or none planned.</span>`;
+  document.getElementById('next-studio').innerHTML=ns
+    ?`<div style="font-family:'Syne',sans-serif;font-size:12px;font-weight:600;margin-bottom:3px">${ns.title}</div><div style="font-size:10px;color:var(--muted)">${ns.status} · ${PILLAR_LABELS[ns.pillar]||''}</div>`
+    :`<span style="color:var(--muted);font-size:11px">All done or none planned.</span>`;
+  const pillars=Object.keys(PILLAR_LABELS);
+  document.getElementById('pillar-tracker').innerHTML=pillars.map(p=>{
+    const c=state.videos.filter(v=>v.pillar===p).length;
+    const d=state.videos.filter(v=>v.pillar===p&&v.status==='posted').length;
+    return`<div class="p-card"><div class="p-label">${PILLAR_LABELS[p]}</div><div class="p-num">${d}<span style="font-size:12px;color:var(--muted);font-weight:400">/${c}</span></div></div>`;
+  }).join('');
+}
+
+// ─── STATS ───────────────────────────────────────────────────────────────────
+function updateStats(){
+  document.getElementById('stat-planned').textContent=state.videos.length;
+  document.getElementById('stat-posted').textContent=state.videos.filter(v=>v.status==='posted').length;
+  const allV=state.hooks.auth.concat(state.hooks.trend);
+  const total=allV.reduce((a,h)=>a+h.versions.length,0);
+  const done=allV.reduce((a,h)=>a+h.versions.filter(v=>v.done).length,0);
+  document.getElementById('stat-hooks').textContent=total>0?Math.round(done/total*100)+'%':'0%';
+  const end=new Date(2026,6,6);
+  const now=new Date(2026,5,6);
+  document.getElementById('days-left').textContent=Math.ceil((end-now)/(864e5));
+}
+
+// ─── NOTES ───────────────────────────────────────────────────────────────────
+function bindNotes(){
+  ['raw','icp','working','template'].forEach(k=>{
+    const el=document.getElementById('notes-'+k);
+    if(el){
+      el.value=state.notes[k]||'';
+      el.addEventListener('input',()=>{state.notes[k]=el.value;scheduleNoteSave();});
+    }
+  });
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────────────────────
+function renderAll(){renderVideos();renderHooks();renderOverview();buildCalendar();updateStats();}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+async function init(){
+  if(SUPABASE_URL==='YOUR_SUPABASE_URL'){
+    document.getElementById('db-loading').innerHTML=`
+      <div style="font-family:'Syne',sans-serif;font-size:13px;color:var(--warn-text);text-align:center;padding:30px;line-height:1.8">
+        ⚠ Supabase not configured.<br>
+        <span style="font-size:10px;color:var(--muted)">Open index.html and replace SUPABASE_URL and SUPABASE_ANON_KEY at the top of the &lt;script&gt; block.</span>
+      </div>`;
+    return;
+  }
+  await loadAll();
+  renderAll();
+  bindNotes();
+  document.getElementById('db-loading').style.display='none';
+}
+init();
+</script>
+</body>
+</html>
